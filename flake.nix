@@ -12,7 +12,7 @@
         pkgs = import nixpkgs { inherit system; };
         version = "1.3.17";
         # Use the hash from your screenshot: cf637ce3...
-        sha256 = "sha256-z2N846S3wnrgmeJhyZi4pwd+7KSZAxmQRIiOre/+cSQ="; 
+        sha256 = "sha256-z2N846S3wnrgmeJhyZi4pwd+7KR5AxaQxEiOrd7+cSQ=";
       in
       {
         packages.default = pkgs.stdenv.mkDerivation {
