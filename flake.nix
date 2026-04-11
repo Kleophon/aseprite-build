@@ -10,10 +10,12 @@
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
       
-      # The hash you provided converted to SRI format
-      # If this fails, run: nix-prefetch-url --unpack [URL]
+      # Corrected Version from your screenshot
+      version = "1.3.17"; 
+      
+      # To get the SRI hash from your hex string, run:
+      # nix hash to-sri --type sha256 cf637ce3a4b7c27ae099e261c998b8a7077eeca479031690c4488eaddefe7124
       sha256 = "sha256-z2N846S3wnrgmeJhyZi4pwd+7KSZAxmQRIiOre/+cSQ="; 
-      version = "1.3.13"; 
     in
     {
       packages.${system}.default = pkgs.stdenv.mkDerivation {
@@ -21,19 +23,20 @@
         inherit version;
 
         src = pkgs.fetchurl {
-          url = "https://github.com/Kleophon/aseprite-build/releases/download/v${version}/Aseprite-linux-x64.tar.gz";
+          # Changed extension to .zip as per screenshot
+          url = "https://github.com/Kleophon/aseprite-build/releases/download/v${version}/Aseprite-v${version}-Linux.zip";
           inherit sha256;
         };
 
-        # This prevents Nix from trying to run 'configure' and 'make'
-        dontBuild = true;
-
+        # We need unzip to extract the src
         nativeBuildInputs = [
           pkgs.autoPatchelfHook
           pkgs.makeWrapper
+          pkgs.unzip
         ];
 
-        # Required libraries for Aseprite to run
+        dontBuild = true;
+
         buildInputs = with pkgs; [
           stdenv.cc.cc.lib
           libX11
@@ -50,26 +53,23 @@
           libglvnd
         ];
 
-        # Tell Nix how to install the files
+        # Unzip doesn't always create a subfolder, so we use unpackPhase
+        unpackPhase = ''
+          unzip $src
+        '';
+
         installPhase = ''
           mkdir -p $out/bin
           mkdir -p $out/share/aseprite
           
-          # Copy all files from the extracted tarball
+          # Copy everything extracted into share
           cp -r * $out/share/aseprite/
           
-          # Create a symlink so 'aseprite' is in the system PATH
+          # Link the binary
           ln -s $out/share/aseprite/aseprite $out/bin/aseprite
         '';
-
-        meta = {
-          description = "Animated sprite editor & pixel art tool";
-          homepage = "https://www.aseprite.org/";
-          mainProgram = "aseprite";
-        };
       };
 
-      # This allows you to run 'nix run .'
       apps.${system}.default = {
         type = "app";
         program = "${self.packages.${system}.default}/bin/aseprite";
