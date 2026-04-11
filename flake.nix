@@ -3,76 +3,93 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs }:
-    let
-      system = "x86_64-linux";
-      pkgs = import nixpkgs { inherit system; };
-      
-      # Corrected Version from your screenshot
-      version = "1.3.17"; 
-      
-      # To get the SRI hash from your hex string, run:
-      # nix hash to-sri --type sha256 cf637ce3a4b7c27ae099e261c998b8a7077eeca479031690c4488eaddefe7124
-      sha256 = "sha256-z2N846S3wnrgmeJhyZi4pwd+7KSZAxmQRIiOre/+cSQ="; 
-    in
-    {
-      packages.${system}.default = pkgs.stdenv.mkDerivation {
-        pname = "aseprite";
-        inherit version;
+  outputs = { self, nixpkgs, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = import nixpkgs { inherit system; };
+        version = "1.3.17";
+        sha256 = "sha256-z2N846S3wnrgmeJhyZi4pwd+7KSZAxmQRIiOre/+cSQ=";
+      in
+      {
+        packages.default = pkgs.stdenv.mkDerivation {
+          pname = "aseprite";
+          inherit version;
 
-        src = pkgs.fetchurl {
-          # Changed extension to .zip as per screenshot
-          url = "https://github.com/Kleophon/aseprite-build/releases/download/v${version}/Aseprite-v${version}-Linux.zip";
-          inherit sha256;
+          src = pkgs.fetchurl {
+            url = "https://github.com/Kleophon/aseprite-build/releases/download/v${version}/Aseprite-v${version}-Linux.zip";
+            inherit sha256;
+          };
+
+          nativeBuildInputs = [
+            pkgs.autoPatchelfHook
+            pkgs.makeWrapper
+            pkgs.unzip
+          ];
+
+          buildInputs = with pkgs; [
+            stdenv.cc.cc.lib
+            libX11
+            libXext
+            libXcursor
+            libXi
+            libXinerama
+            libXrandr
+            libXrender
+            libXcomposite
+            libXdamage
+            fontconfig
+            freetype
+            libglvnd
+          ];
+
+          dontBuild = true;
+
+          unpackPhase = ''
+            unzip -q $src
+            # List contents to verify structure
+            ls -la
+          '';
+
+          installPhase = ''
+            mkdir -p $out/bin $out/share/aseprite
+
+            # Find and copy the aseprite binary with error checking
+            if [ -f aseprite ]; then
+              cp aseprite $out/bin/
+            elif [ -f */aseprite ]; then
+              cp */aseprite $out/bin/
+            else
+              echo "Error: aseprite binary not found in archive"
+              exit 1
+            fi
+
+            # Copy supporting files if they exist
+            [ -d data ] && cp -r data $out/share/aseprite/
+            [ -d lib ] && cp -r lib $out/share/aseprite/
+
+            chmod +x $out/bin/aseprite
+          '';
+
+          fixupPhase = ''
+            ${pkgs.autoPatchelfHook}/bin/autoPatchelf $out/bin/aseprite
+          '';
+
+          meta = {
+            description = "Animated sprite editor & pixel art tool";
+            homepage = "https://www.aseprite.org/";
+            license = pkgs.lib.licenses.unfree;
+            platforms = [ "x86_64-linux" ];
+            maintainers = [ ];
+          };
         };
 
-        # We need unzip to extract the src
-        nativeBuildInputs = [
-          pkgs.autoPatchelfHook
-          pkgs.makeWrapper
-          pkgs.unzip
-        ];
-
-        dontBuild = true;
-
-        buildInputs = with pkgs; [
-          stdenv.cc.cc.lib
-          libX11
-          libXext
-          libXcursor
-          libXi
-          libXinerama
-          libXrandr
-          libXrender
-          libXcomposite
-          libXdamage
-          fontconfig
-          freetype
-          libglvnd
-        ];
-
-        # Unzip doesn't always create a subfolder, so we use unpackPhase
-        unpackPhase = ''
-          unzip $src
-        '';
-
-        installPhase = ''
-          mkdir -p $out/bin
-          mkdir -p $out/share/aseprite
-          
-          # Copy everything extracted into share
-          cp -r * $out/share/aseprite/
-          
-          # Link the binary
-          ln -s $out/share/aseprite/aseprite $out/bin/aseprite
-        '';
-      };
-
-      apps.${system}.default = {
-        type = "app";
-        program = "${self.packages.${system}.default}/bin/aseprite";
-      };
-    };
+        apps.default = {
+          type = "app";
+          program = "${self.packages.${system}.default}/bin/aseprite";
+        };
+      }
+    );
 }
