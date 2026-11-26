@@ -1,4 +1,4 @@
-[Aseprite](https://github.com/aseprite/aseprite) binary build for 64-bit Linux,idea inspired from [this repo](https://github.com/mmozeiko/aseprite-bin?tab=readme-ov-file)
+[Aseprite](https://github.com/aseprite/aseprite) binary builderidea inspired from [this repo](https://github.com/mmozeiko/aseprite-bin?tab=readme-ov-file)
 Instructions are same:
 1.Fork Repository
 2.Go to Actions
